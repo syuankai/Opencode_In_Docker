@@ -1,7 +1,7 @@
 
 services:
   opencode:
-    image: ghcr.io/username/opencode-environment:latest
+    image: ghcr.io/syuankai/opencode_in_docker:edge
     container_name: opencode
     restart: unless-stopped
 
