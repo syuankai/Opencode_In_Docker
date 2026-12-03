@@ -74,4 +74,4 @@ USER dev
 
 EXPOSE 4096
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/entrypoint.sh"]
