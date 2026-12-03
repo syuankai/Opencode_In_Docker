@@ -1,0 +1,89 @@
+
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-amd64
+            platform: linux/amd64
+
+          - name: linux-arm64
+            platform: linux/arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker Image
+        run: |
+          docker buildx build \
+            --platform "${{ matrix.platform }}" \
+            --tag "opencode-environment:${GITHUB_REF_NAME}" \
+            --output "type=docker,dest=/tmp/${{ matrix.name }}.tar" \
+            .
+
+      - name: Compress Image
+        run: |
+          gzip -9 /tmp/${{ matrix.name }}.tar
+
+          mkdir -p dist
+
+          mv /tmp/${{ matrix.name }}.tar.gz \
+            dist/opencode-environment-${{ matrix.name }}.tar.gz
+
+      - name: Generate SHA256
+        run: |
+          cd dist
+          sha256sum opencode-environment-${{ matrix.name }}.tar.gz \
+            > opencode-environment-${{ matrix.name }}.sha256
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download All Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
+          
