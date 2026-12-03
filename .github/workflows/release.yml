@@ -19,15 +19,17 @@ env:
 
 jobs:
   build:
-    name: Build Multi-Platform Image
+    name: Build AMD64 Image
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup QEMU
-        uses: docker/setup-qemu-action@v4
+      - name: Fix Entrypoint Script
+        run: |
+          sed -i 's/\r$//' docker/entrypoint.sh
+          chmod +x docker/entrypoint.sh
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -45,17 +47,13 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
-            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=latest
 
       - name: Build and Push
         uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
