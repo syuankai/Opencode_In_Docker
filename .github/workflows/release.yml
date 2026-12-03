@@ -28,7 +28,9 @@ jobs:
 
       - name: Fix Entrypoint Script
         run: |
+          sed -i '1{/^$/d;}' docker/entrypoint.sh
           sed -i 's/\r$//' docker/entrypoint.sh
+          sed -i '1s/^\xef\xbb\xbf//' docker/entrypoint.sh
           chmod +x docker/entrypoint.sh
 
       - name: Setup Docker Buildx
