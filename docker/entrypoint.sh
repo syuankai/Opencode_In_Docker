@@ -24,17 +24,29 @@ case "$MODE" in
         exec opencode "$@"
         ;;
 
+    
     serve)
         if ! command -v opencode >/dev/null 2>&1; then
             echo "ERROR: OpenCode has not been installed."
             exit 127
         fi
 
+        # Resolve server password
+        OPENCODE_SERVER_PASSWORD="${OPENCODE_SERVER_PASSWORD:-${OPENCODE_PASSWORD:-Opencode_password}}"
+        export OPENCODE_SERVER_PASSWORD
+
+        echo "Starting OpenCode Server..."
+        echo "Host: ${OPENCODE_HOST:-0.0.0.0}"
+        echo "Port: ${OPENCODE_PORT:-4096}"
+        echo "mDNS: enabled"
+
         exec opencode serve \
             --hostname "${OPENCODE_HOST:-0.0.0.0}" \
             --port "${OPENCODE_PORT:-4096}" \
+            --mdns \
             "$@"
         ;;
+        
 
     *)
         echo "Unknown OPENCODE_MODE: $MODE"
