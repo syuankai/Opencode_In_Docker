@@ -1,0 +1,21 @@
+
+services:
+  opencode:
+    image: ghcr.io/username/opencode-environment:latest
+    container_name: opencode
+    restart: unless-stopped
+
+    ports:
+      - "4096:4096"
+
+    environment:
+      OPENCODE_MODE: serve
+      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-Opencode_password}
+      OPENCODE_HOST: 0.0.0.0
+      OPENCODE_PORT: 4096
+
+    volumes:
+      - /home/username/:/mnt/home
+      - /home/username/workspace:/workspace
+      # If you want to change,Please Check again
+      #Please Change the username to your username.
