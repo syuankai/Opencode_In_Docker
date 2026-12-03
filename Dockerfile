@@ -40,6 +40,10 @@ RUN apk add --no-cache \
     && npm --version \
     && node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1)"
 
+#Install Opencode via npm
+RUN npm install -g opencode-ai \
+    && opencode --version
+
 # Create non-root user
 RUN addgroup -g 1000 dev \
     && adduser -D -u 1000 -G dev -s /bin/zsh dev
