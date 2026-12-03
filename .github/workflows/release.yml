@@ -1,89 +1,64 @@
 
-name: Build and Release
+name: Build and Push to GHCR
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   build:
-    name: Build ${{ matrix.name }}
+    name: Build Multi-Platform Image
     runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: linux-amd64
-            platform: linux/amd64
-
-          - name: linux-arm64
-            platform: linux/arm64
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
-      - name: Setup Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
-      - name: Build Docker Image
-        run: |
-          docker buildx build \
-            --platform "${{ matrix.platform }}" \
-            --tag "opencode-environment:${GITHUB_REF_NAME}" \
-            --output "type=docker,dest=/tmp/${{ matrix.name }}.tar" \
-            .
-
-      - name: Compress Image
-        run: |
-          gzip -9 /tmp/${{ matrix.name }}.tar
-
-          mkdir -p dist
-
-          mv /tmp/${{ matrix.name }}.tar.gz \
-            dist/opencode-environment-${{ matrix.name }}.tar.gz
-
-      - name: Generate SHA256
-        run: |
-          cd dist
-          sha256sum opencode-environment-${{ matrix.name }}.tar.gz \
-            > opencode-environment-${{ matrix.name }}.sha256
-
-      - name: Upload Build Artifact
-        uses: actions/upload-artifact@v4
+      - name: Login to GHCR
+        uses: docker/login-action@v4
         with:
-          name: release-${{ matrix.name }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 7
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-  release:
-    name: Publish GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+      - name: Generate Docker Metadata
+        id: meta
+        uses: docker/metadata-action@v6
         with:
-          path: dist
-          pattern: release-*
-          merge-multiple: true
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
 
-      - name: Publish Release
-        uses: softprops/action-gh-release@v2
+      - name: Build and Push
+        uses: docker/build-push-action@v7
         with:
-          generate_release_notes: true
-          files: dist/*
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           
